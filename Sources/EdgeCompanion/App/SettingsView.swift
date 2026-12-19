@@ -513,6 +513,7 @@ extension WidgetKind {
     case .memory: return tr("메모리", "Memory")
     case .network: return tr("네트워크·디스크", "Network & disk")
     case .sensors: return tr("온도", "Thermals")
+    case .systemVitals: return tr("시스템 모니터", "System Vitals")
     case .battery: return tr("전원", "Power")
     case .launcher: return tr("런처", "Launcher")
     case .system: return tr("시스템", "System")

@@ -405,7 +405,7 @@ struct WidgetPicker: View {
 
   private static let families: [(title: String, kinds: [WidgetKind])] = [
     (tr("정보", "At a glance"), [.clock, .weather, .calendar, .aiUsage]),
-    (tr("시스템", "System"), [.cpu, .gpu, .memory, .network, .sensors, .battery, .system]),
+    (tr("시스템", "System"), [.cpu, .gpu, .memory, .network, .sensors, .battery, .systemVitals, .system]),
     (tr("미디어", "Media"), [.spotify, .media, .web, .discord, .volume]),
     (tr("도구", "Tools"), [.terminal, .launcher, .timer, .sleep]),
   ]
@@ -476,6 +476,7 @@ extension WidgetKind {
     case .memory: return "memorychip"
     case .network: return "arrow.up.arrow.down"
     case .sensors: return "thermometer.medium"
+    case .systemVitals: return "waveform.path.ecg"
     case .battery: return "bolt.fill"
     case .launcher: return "square.grid.2x2"
     case .system: return "laptopcomputer"

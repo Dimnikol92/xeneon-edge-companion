@@ -187,7 +187,7 @@ struct WidgetHost: View {
     case .web: WebWidget()
     case .media: MediaWidget(slotID: slot.id)
     case .spacer: Color.clear
-    default: TelemetryWidget(kind: slot.kind, slotID: slot.id)
+    default: TelemetryWidget(kind: slot.kind, slotID: slot.id, size: slot.size)
     }
   }
 }

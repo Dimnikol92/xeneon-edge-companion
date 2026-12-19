@@ -67,12 +67,14 @@ struct PagedCard<Content: View, Backdrop: View>: View {
   let id: UUID
   let count: Int
   let indicatorBottomInset: CGFloat
+  var slideWholeCard = true
   @ViewBuilder var content: (Int) -> Content
   @ViewBuilder var backdrop: (Int) -> Backdrop
   @ObservedObject private var pager = TilePager.shared
 
-  init(id: UUID, count: Int, indicatorBottomInset: CGFloat = 8, @ViewBuilder content: @escaping (Int) -> Content) where Backdrop == EmptyView {
+  init(id: UUID, count: Int, indicatorBottomInset: CGFloat = 8, slideWholeCard: Bool = true, @ViewBuilder content: @escaping (Int) -> Content) where Backdrop == EmptyView {
     self.init(id: id, count: count, indicatorBottomInset: indicatorBottomInset, backdrop: { _ in EmptyView() }, content: content)
+    self.slideWholeCard = slideWholeCard
   }
 
   /// `backdrop` fills the whole card behind a page and fades with it.
@@ -101,7 +103,7 @@ struct PagedCard<Content: View, Backdrop: View>: View {
           .padding(.bottom, count > 1 ? 22 : 0)
           .padding(Self.inset)
           .compositingGroup()
-          .id(current)
+          .id(slideWholeCard ? current : 0)
           .transition(slide)
       }
       .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))

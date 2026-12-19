@@ -1,3 +1,4 @@
+import EdgeCore
 import Foundation
 import Observation
 
@@ -144,6 +145,8 @@ enum MemoryPressure: String, Equatable { case normal, warning, critical }
   var fanRPMs: [Int] = []
   /// SMC PSTR (system total power), watts.
   var systemPowerWatts: Double?
+  var usbWatts: [StudioRail: Double] = [:]
+  var powerSession = PowerSession()
   /// Last samples (one per sensor read, ~5 s) of the CPU average temperature and system power.
   var cpuTemperatureHistory: [Double] = []
   var powerHistory: [Double] = []

@@ -26,6 +26,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- System Vitals combines CPU and GPU temperatures, fan speeds, power and session statistics.
+  Swipe between all three views in one cell. In two cells Overview stays visible while you
+  switch between Power and Statistics. Larger sizes show all three together.
+  The M2 Max Mac Studio also shows [USB power by port group](docs/mac-studio-power-sensors.md).
 - A clock widget in four styles (digital, analog, flip tiles and binary), 12- or 24-hour, with or
   without seconds and the date. It can add up to four world clocks, the week number, day of the
   year, time zone, current weather, sunrise and sunset, and the moon phase, as many as fit its
@@ -124,6 +128,9 @@ display mode, applies color presets and opens Settings.
 - Hold a widget on the dashboard for two seconds to open its settings on the main display.
 - Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
   it is on.
+- System Vitals samples every five seconds while sensor monitoring is active. The graph shows
+  up to 120 recent samples. Minimum, time-weighted average, peak and estimated watt-hours cover
+  the monitored parts of this app session and reset on quit. The sampled time excludes gaps.
 - Web page widget: click it in Settings → Widgets to set the address and zoom. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; the widget
   shares its cookies. Links that leave the page show a home button on the widget.

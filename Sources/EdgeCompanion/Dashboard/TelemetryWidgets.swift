@@ -1,3 +1,4 @@
+import EdgeCore
 import SwiftUI
 
 /// Picks the widget for a telemetry kind. Each widget retains its metric while on screen,
@@ -6,6 +7,7 @@ struct TelemetryWidget: View {
   let kind: WidgetKind
   /// Identifies the tile, for widgets with their own pages.
   let slotID: UUID
+  let size: WidgetSize
   private var hub: TelemetryHub { TelemetryHub.shared }
 
   var body: some View {
@@ -14,6 +16,9 @@ struct TelemetryWidget: View {
     case .gpu: GPUWidget(gpu: hub.gpu).retaining(.gpu)
     case .memory: MemoryWidget(memory: hub.memory).retaining(.memory)
     case .network: NetworkDiskWidget(id: slotID, net: hub.network, disk: hub.disk).retaining(.network).retaining(.disk)
+    case .systemVitals:
+      SystemVitalsWidget(id: slotID, size: size, sensors: hub.sensors, battery: hub.battery)
+        .retaining(.sensors).retaining(.battery)
     case .sensors: SensorsWidget(sensors: hub.sensors).retaining(.sensors)
     case .battery: BatteryWidget(battery: hub.battery, bluetooth: hub.bluetooth, sensors: hub.sensors).retaining(.battery).retaining(.bluetooth).retaining(.sensors)
     case .system: SystemWidget(id: slotID, system: hub.system, cpu: hub.cpu).retaining(.system).retaining(.cpu)
@@ -36,7 +41,7 @@ extension View {
 }
 
 /// Big value with a small caption, used across widgets.
-private struct Stat: View {
+struct Stat: View {
   let label: String
   let value: String
   var tint: Color = Theme.textPrimary
@@ -326,7 +331,7 @@ private struct SensorsWidget: View {
   }
 }
 
-private struct TemperatureDial: View {
+struct TemperatureDial: View {
   let label: String
   let value: Double?
   var diameter: CGFloat = 104
@@ -371,7 +376,7 @@ private struct BatteryWidget: View {
         HStack(spacing: 18) {
           Stat(label: tr("시스템 전력", "System power"), value: sensors.systemPowerWatts.map { String(format: "%.1f W", $0) } ?? "—", tint: Theme.warning, size: 18)
           if let h = battery.healthPercent { Stat(label: tr("성능 상태", "Health"), value: "\(h)%", size: 18) }
-          if let c = battery.cycleCount { Stat(label: tr("사이클", "Cycles"), value: "\(c)", size: 18) }
+          if battery.hasBattery, let c = battery.cycleCount { Stat(label: tr("사이클", "Cycles"), value: "\(c)", size: 18) }
           if let w = battery.adapterWatts, battery.isPluggedIn { Stat(label: tr("어댑터", "Adapter"), value: "\(w) W", size: 18) }
         }
         if !bluetooth.devices.isEmpty {

@@ -1,3 +1,4 @@
+import EdgeCore
 import Foundation
 
 // SMC temperatures, fans and system power, sampled every 5 s.
@@ -6,6 +7,8 @@ import Foundation
 
 final class SensorsReader: TelemetryReader {
   private var temperatureHistory = HistoryBuffer()
+  private var session = PowerSession()
+  private let rails: [StudioRail] = Sysctl.string("hw.model") == "Mac14,13" ? StudioRail.allCases : []
   private var powerHistory = HistoryBuffer()
   struct Keys {
     var cpu: [UInt32] = []
@@ -25,7 +28,7 @@ final class SensorsReader: TelemetryReader {
 
   init(model: SensorsModel) { self.model = model }
 
-  func reset() {}
+  func reset() { session.pause() }
   func deactivate() {}  // keep the SMC connection and key list for the next activation
 
   func sample(tick: Int, now: UInt64) {
@@ -56,6 +59,14 @@ final class SensorsReader: TelemetryReader {
     let cpuHi: Double? = cpuN > 0 ? (Double(cpuMax) * 10).rounded() / 10 : nil
     let gpuAvg: Double? = gpuN > 0 ? (Double(gpuSum) / Double(gpuN) * 10).rounded() / 10 : nil
     let power = watts.map { ($0 * 100).rounded() / 100 }
+    session.record(watts, at: Double(now) / 1e9)
+    let totals = session
+    let usb = rails.reduce(into: [StudioRail: Double]()) { result, rail in
+      if let value = smc.readFloat(SMCConnection.fourCC(rail.rawValue)),
+         value.isFinite, value >= 0, value < 1000 {
+        result[rail] = Double(value)
+      }
+    }
     let cpuCount = keys.cpu.count, gpuCount = keys.gpu.count
     if let cpuAvg { temperatureHistory.append(cpuAvg) }
     if let power { powerHistory.append(power) }
@@ -67,6 +78,8 @@ final class SensorsReader: TelemetryReader {
       model.update(\.gpuTemperature, gpuAvg)
       model.update(\.fanRPMs, fans)
       model.update(\.systemPowerWatts, power)
+      model.update(\.usbWatts, usb)
+      model.update(\.powerSession, totals)
       model.update(\.cpuTemperatureHistory, tempHist)
       model.update(\.powerHistory, powerHist)
       model.update(\.cpuSensorCount, cpuCount)

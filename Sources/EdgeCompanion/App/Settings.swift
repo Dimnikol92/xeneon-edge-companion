@@ -17,7 +17,7 @@ struct EdgeProfile: Codable, Equatable {
 
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   /// `network` also pages to disk activity; `system` pages to top processes.
-  case clock, cpu, gpu, memory, network, sensors, battery, launcher, system, aiUsage, timer, volume
+  case clock, cpu, gpu, memory, network, sensors, battery, systemVitals, launcher, system, aiUsage, timer, volume
   /// Keep-awake durations and a sleep button.
   case sleep
   /// Current weather and forecast for a chosen place.
