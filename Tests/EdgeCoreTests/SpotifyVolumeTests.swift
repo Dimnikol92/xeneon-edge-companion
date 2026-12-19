@@ -43,7 +43,24 @@ import Testing
     #expect(clamped.volume == 0 && clamped.remembered == 100 && clamped.muted)
   }
 
-  @Test func debounceIntervalIsAShortSliderDelay() {
-    #expect(SpotifyVolume.debounce == 0.35)
+  @Test func continuousDraggingSendsLatestLevelEachTick() {
+    var updates = SpotifyVolume.DragUpdates()
+    #expect(updates.submit(10) == 10)
+    #expect(updates.submit(20) == nil)
+    #expect(updates.submit(35) == nil)
+    #expect(updates.tick() == 35)
+    #expect(updates.submit(42) == nil)
+    #expect(updates.tick() == 42)
+    #expect(updates.tick() == nil)
+    #expect(updates.submit(50) == 50)
+  }
+
+  @Test func releaseDiscardsPendingVolume() {
+    var updates = SpotifyVolume.DragUpdates()
+    #expect(updates.submit(70) == 70)
+    #expect(updates.submit(80) == nil)
+    #expect(updates.submit(0, flush: true) == 0)
+    #expect(updates.tick() == nil)
+    #expect(updates.submit(15) == 15)
   }
 }

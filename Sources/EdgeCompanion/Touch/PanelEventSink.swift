@@ -1,5 +1,29 @@
 import AppKit
 import EdgeCore
+import protocol SwiftUI.NSViewRepresentable
+
+/// Non-interactive markers let the panel identify sliders before deciding to scroll.
+struct DirectDragRegion: NSViewRepresentable {
+  final class Marker: NSView {
+    static let regions = NSHashTable<Marker>.weakObjects()
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+
+  func makeNSView(context: Context) -> Marker {
+    let marker = Marker()
+    Marker.regions.add(marker)
+    return marker
+  }
+
+  func updateNSView(_ view: Marker, context: Context) {}
+
+  static func contains(_ point: CGPoint, in window: NSWindow) -> Bool {
+    Marker.regions.allObjects.contains {
+      $0.window === window && !$0.isHiddenOrHasHiddenAncestor &&
+        $0.visibleRect.contains($0.convert(point, from: nil))
+    }
+  }
+}
 
 /// Delivers touch gestures straight into our own Edge panel through AppKit, so the system cursor
 /// never moves and focus is never taken from the app the user is working in.
@@ -11,12 +35,34 @@ final class PanelEventSink {
   private var scrollTravel: (dx: Double, dy: Double) = (0, 0)
   private var scrollStart: CGPoint = .zero
 
+  private var directDragPoint: CGPoint?
+  private var suppressMomentum = false
+
   func handle(_ actions: [GestureAction], in window: NSWindow) {
     self.window = window
     for action in actions {
+      // Capture until lift, even if the finger leaves the track. The gesture engine
+      // may emit either scroll or pointer events depending on the user's settings.
+      if let last = directDragPoint {
+        switch action {
+        case let .pointerDrag(p), let .pointerUp(p, _), let .scroll(p, _, _, _):
+          directDragPoint = p
+          if p != last { post(.leftMouseDragged, at: p, clickCount: 1, in: window) }
+        case .touchEnded:
+          post(.leftMouseUp, at: last, clickCount: 1, in: window)
+          directDragPoint = nil
+        default: break
+        }
+        continue
+      }
       switch action {
       case let .touchBegan(p):
         prepareFocus(at: p, in: window)
+        suppressMomentum = DirectDragRegion.contains(windowPoint(p, in: window), in: window)
+        if suppressMomentum {
+          directDragPoint = p
+          post(.leftMouseDown, at: p, clickCount: 1, in: window)
+        }
       case .touchEnded:
         break
       case let .pointerDown(p, count):
@@ -47,6 +93,7 @@ final class PanelEventSink {
         scroll(dx: dx, dy: dy, scrollPhase: phase, momentumPhase: nil, at: p)
         if phase == .ended { detectPageSwipe(in: window) }
       case let .momentum(p, dx, dy, phase):
+        if suppressMomentum { continue }
         scroll(dx: dx, dy: dy, scrollPhase: nil, momentumPhase: phase, at: p)
         if phase == .ended { scrollTarget = nil }
       }

@@ -431,44 +431,57 @@ private struct SpotifyVolumeControl: View {
   }
 }
 
-/// A thick bar you can drag or tap on the Edge. A short hold before moving, or Settings →
-/// "Horizontal drag presses", is needed for a finger drag (otherwise a sideways move scrolls
-/// the dashboard). A tap always sets the level.
 private struct SpotifyVolumeSlider: View {
   let percent: Int
   let onChange: (Int) -> Void
   let onFlush: (Int) -> Void
-  @State private var dragging: Int?
+  @GestureState private var active = false
 
   var body: some View {
-    let shown = dragging ?? percent
     GeometryReader { geo in
-      let fraction = SpotifyVolume.fraction(fromPercent: shown)
+      let width = geo.size.width
+      let travel = max(1, width - 28)
+      let x = 14 + travel * SpotifyVolume.fraction(fromPercent: percent)
+      let diameter: CGFloat = active ? 28 : 16
       ZStack(alignment: .leading) {
         Capsule().fill(Color.white.opacity(0.16))
-        Capsule()
-          .fill(SpotifyStyle.green)
-          .frame(width: max(14, geo.size.width * fraction))
+          .overlay(alignment: .leading) {
+            Rectangle().fill(SpotifyStyle.green).frame(width: x)
+          }
+          .clipShape(Capsule())
+          .frame(height: active ? 22 : 14)
+        Circle().fill(.white)
+          .frame(width: diameter, height: diameter)
+          .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+          .offset(x: x - diameter / 2)
+        if active {
+          Text("\(percent)%")
+            .font(Theme.number(15, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .frame(width: 64, height: 32)
+            .background(.black.opacity(0.92), in: Capsule())
+            .offset(x: max(0, min(width - 64, x - 32)), y: -46)
+            .allowsHitTesting(false)
+        }
       }
-      .frame(height: 10)
       .frame(maxHeight: .infinity)
+      .animation(.easeOut(duration: 0.15), value: active)
+      .background(DirectDragRegion())
       .contentShape(Rectangle())
       .gesture(
         DragGesture(minimumDistance: 0)
+          .updating($active) { _, state, _ in state = true }
           .onChanged { value in
-            let p = SpotifyVolume.percent(fromFraction: Double(value.location.x / max(geo.size.width, 1)))
-            dragging = p
-            onChange(p)
+            let level = SpotifyVolume.percent(fromFraction: (value.location.x - 14) / travel)
+            if level != percent { onChange(level) }
           }
           .onEnded { value in
-            let p = SpotifyVolume.percent(fromFraction: Double(value.location.x / max(geo.size.width, 1)))
-            dragging = nil
-            onFlush(p)
+            onFlush(SpotifyVolume.percent(fromFraction: (value.location.x - 14) / travel))
           }
       )
     }
-    .frame(height: 28)
-    .animation(nil, value: shown)
+    .frame(height: 44)
   }
 }
 

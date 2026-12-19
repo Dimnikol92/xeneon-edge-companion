@@ -63,7 +63,7 @@ final class SpotifyController: ObservableObject {
   /// Optimistic volume wins over AppleScript reads until then.
   private var volumeHeldUntil = Date.distantPast
   private var volumeWork: DispatchWorkItem?
-  private var pendingVolume: Int?
+  private var dragUpdates = SpotifyVolume.DragUpdates()
   /// Last non-zero volume, used to unmute (Spotify has no mute property).
   private var volumeBeforeMute: Int?
   private var resync: Timer?
@@ -209,7 +209,7 @@ final class SpotifyController: ObservableObject {
     command("set player position to \(target)")
   }
 
-  /// Sets Spotify's sound volume (0...100). Slider drags are debounced; `flush` sends at once
+  /// Sets Spotify's sound volume (0...100). Slider writes are rate limited; `flush` sends at once
   /// (buttons, mute, and the end of a drag). Never launches Spotify.
   func setVolume(_ percent: Int, flush: Bool = false) {
     guard Self.isRunning, !automationDenied else { return }
@@ -217,20 +217,25 @@ final class SpotifyController: ObservableObject {
     volume = value
     if value > 0 { volumeBeforeMute = value }
     volumeHeldUntil = Date().addingTimeInterval(2)
-    pendingVolume = value
-    volumeWork?.cancel()
+    guard let level = dragUpdates.submit(value, flush: flush) else { return }
     if flush {
-      sendVolume(value)
-      pendingVolume = nil
-      return
+      volumeWork?.cancel()
+      volumeWork = nil
+      sendVolume(level)
+    } else {
+      sendDragVolume(level)
     }
+  }
+
+  private func sendDragVolume(_ level: Int) {
+    sendVolume(level)
     let work = DispatchWorkItem { [weak self] in
-      guard let self, let v = self.pendingVolume else { return }
-      self.pendingVolume = nil
-      self.sendVolume(v)
+      guard let self else { return }
+      self.volumeWork = nil
+      if let next = self.dragUpdates.tick() { self.sendDragVolume(next) }
     }
     volumeWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + SpotifyVolume.debounce, execute: work)
+    DispatchQueue.main.asyncAfter(deadline: .now() + SpotifyVolume.DragUpdates.interval, execute: work)
   }
 
   func stepVolume(_ delta: Int) {
@@ -478,7 +483,8 @@ final class SpotifyController: ObservableObject {
     if newState == .notRunning || newState == .notInstalled {
       volume = nil
       volumeWork?.cancel()
-      pendingVolume = nil
+      volumeWork = nil
+      dragUpdates = SpotifyVolume.DragUpdates()
     }
     updateArtwork()
     updateResync()

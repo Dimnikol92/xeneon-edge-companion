@@ -4,8 +4,33 @@ import Foundation
 /// Spotify's AppleScript and Web API both use this scale; there is no separate mute property,
 /// so mute is volume 0 and unmute restores the last non-zero level.
 public enum SpotifyVolume {
-  /// Delay before a burst of slider updates is sent to Spotify.
-  public static let debounce: TimeInterval = 0.35
+  /// Keep only the newest level between AppleScript writes.
+  public struct DragUpdates {
+    public static let interval: TimeInterval = 0.06
+    private var pending: Int?
+    private var coolingDown = false
+
+    public init() {}
+
+    public mutating func submit(_ value: Int, flush: Bool = false) -> Int? {
+      if flush {
+        self = Self()
+        return value
+      }
+      if coolingDown {
+        pending = value
+        return nil
+      }
+      coolingDown = true
+      return value
+    }
+
+    public mutating func tick() -> Int? {
+      defer { pending = nil }
+      coolingDown = pending != nil
+      return pending
+    }
+  }
 
   public static func clamp(_ percent: Int) -> Int {
     min(max(percent, 0), 100)
