@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 
 /// Claude Code and Codex usage limits in one card: each service's 5-hour and weekly windows.
@@ -67,6 +68,12 @@ private struct ServiceUsage: View {
         Text(service.name).font(Theme.text(13.5, weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
         badges
         Spacer(minLength: 0)
+        if case let .ready(snapshot) = state {
+          Text(UsageColors.updatedText(snapshot.updatedAt, now: now, short: !wide))
+            .font(Theme.text(11, weight: .medium))
+            .foregroundStyle(now.timeIntervalSince(snapshot.updatedAt) > 900 ? Theme.warning : Theme.textTertiary)
+            .lineLimit(1)
+        }
       }
       switch state {
       case .waiting:
@@ -75,8 +82,8 @@ private struct ServiceUsage: View {
         status(message)
       case let .ready(snapshot):
         HStack(spacing: wide ? 28 : 16) {
-          BarStat(label: tr("5시간", "5 hours"), window: snapshot.fiveHour?.current(at: now), tint: service.tint, now: now, large: wide)
-          BarStat(label: tr("주간", "Weekly"), window: snapshot.weekly?.current(at: now), tint: service.tint, now: now, large: wide)
+          BarStat(label: tr("5시간", "5 hours"), reading: snapshot.fiveHour, tint: service.tint, now: now, large: wide)
+          BarStat(label: tr("주간", "Weekly"), reading: snapshot.weekly, tint: service.tint, now: now, large: wide)
         }
       }
       Spacer(minLength: 0)
@@ -118,10 +125,14 @@ private struct ServiceIcon: View {
 
 private struct BarStat: View {
   let label: String
-  let window: UsageWindow?
+  let reading: UsageWindow?
   let tint: Color
   let now: Date
   var large = false
+
+  private var expired: Bool { reading?.hasExpired(at: now) ?? false }
+  /// Nil once the window has reset: what is used now isn't known until the next reading.
+  private var window: UsageWindow? { expired ? nil : reading }
 
   var body: some View {
     VStack(alignment: .leading, spacing: large ? 7 : 5) {
@@ -136,7 +147,7 @@ private struct BarStat: View {
         .foregroundStyle(UsageColors.color(window, tint))
       }
       UsageBar(value: (window?.usedPercent ?? 0) / 100, tint: UsageColors.color(window, tint), height: large ? 10 : 8)
-      Text(UsageColors.resetText(window, now: now)).font(Theme.text(large ? 12.5 : 11.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+      Text(expired ? tr("초기화됨 · 확인 중", "reset · checking") : UsageColors.resetText(window, now: now)).font(Theme.text(large ? 12.5 : 11.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
     }
     .frame(maxWidth: .infinity)
   }
@@ -147,6 +158,15 @@ private enum UsageColors {
   static func color(_ window: UsageWindow?, _ tint: Color) -> Color {
     guard let used = window?.usedPercent else { return tint }
     return used >= 90 ? Theme.critical : used >= 75 ? Theme.warning : tint
+  }
+
+  static func updatedText(_ date: Date, now: Date, short: Bool) -> String {
+    let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+    if minutes < 1 { return short ? tr("방금", "now") : tr("방금 업데이트", "updated just now") }
+    let ago = minutes < 60 ? tr("\(minutes)분 전", "\(minutes)m ago")
+      : minutes < 1440 ? tr("\(minutes / 60)시간 전", "\(minutes / 60)h ago")
+      : tr("\(minutes / 1440)일 전", "\(minutes / 1440)d ago")
+    return short ? ago : tr("\(ago) 업데이트", "updated \(ago)")
   }
 
   static func resetText(_ window: UsageWindow?, now: Date) -> String {

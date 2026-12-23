@@ -1,3 +1,4 @@
+import EdgeCore
 import Foundation
 
 /// Codex rate limits through the Codex CLI's `app-server` (newline-delimited JSON-RPC over stdio):
@@ -72,7 +73,9 @@ enum CodexUsage {
       let resets = (w["resetsAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
       return UsageWindow(usedPercent: used, resetsAt: resets)
     }
-    return UsageSnapshot(fiveHour: window("primary"), weekly: window("secondary"), updatedAt: Date(), plan: limits["planType"] as? String)
+    let fiveHour = window("primary"), weekly = window("secondary")
+    guard fiveHour != nil || weekly != nil else { return nil }
+    return UsageSnapshot(fiveHour: fiveHour, weekly: weekly, updatedAt: Date(), plan: limits["planType"] as? String)
   }
 
   /// Reads newline-delimited JSON from a pipe until a reply with the wanted id shows up.

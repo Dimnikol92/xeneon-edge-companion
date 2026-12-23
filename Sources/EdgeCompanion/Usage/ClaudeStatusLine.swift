@@ -1,3 +1,4 @@
+import EdgeCore
 import Foundation
 
 /// Claude Code's status line integration.

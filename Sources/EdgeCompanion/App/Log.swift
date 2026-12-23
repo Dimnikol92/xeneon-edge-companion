@@ -6,12 +6,12 @@ enum Log {
   static let subsystem = "pro.seol.EdgeCompanion"
 
   enum Category: String {
-    case app, display, color, touch, kiosk, pointer, evictor, dashboard
+    case app, display, color, touch, kiosk, pointer, evictor, dashboard, usage
   }
 
   private static let loggers: [Category: Logger] = {
     var map: [Category: Logger] = [:]
-    for c in [Category.app, .display, .color, .touch, .kiosk, .pointer, .evictor, .dashboard] {
+    for c in [Category.app, .display, .color, .touch, .kiosk, .pointer, .evictor, .dashboard, .usage] {
       map[c] = Logger(subsystem: subsystem, category: c.rawValue)
     }
     return map

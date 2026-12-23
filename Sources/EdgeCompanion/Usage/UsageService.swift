@@ -1,26 +1,6 @@
 import Combine
+import EdgeCore
 import Foundation
-
-/// One rate-limit window: how much is used and when it resets.
-struct UsageWindow: Codable, Equatable {
-  var usedPercent: Double
-  var resetsAt: Date?
-
-  /// A window whose reset time has passed is empty again, even before fresh data arrives.
-  func current(at now: Date = Date()) -> UsageWindow {
-    if let resetsAt, resetsAt <= now { return UsageWindow(usedPercent: 0, resetsAt: nil) }
-    return self
-  }
-}
-
-struct UsageSnapshot: Codable, Equatable {
-  var fiveHour: UsageWindow?
-  var weekly: UsageWindow?
-  var updatedAt: Date
-  var plan: String?
-  /// True when the values come from Codex's last session log rather than a live query.
-  var fromLog = false
-}
 
 enum UsageState: Equatable {
   case unavailable(String)
@@ -29,8 +9,9 @@ enum UsageState: Equatable {
 }
 
 /// Claude Code and Codex usage limits for the dashboard, without handling any credentials:
-/// - Claude: Claude Code hands `rate_limits` to its status line command; ours stores just those
-///   numbers in a file this service watches (official, offline). See `ClaudeStatusLine`.
+/// - Claude: the Claude Code CLI's `/usage` gives account-wide numbers, including use on other
+///   machines (see `ClaudeUsage`). Between those, Claude Code hands `rate_limits` to its status line
+///   command; ours stores just those numbers in a file this service watches (see `ClaudeStatusLine`).
 /// - Codex: the Codex CLI's own `app-server` answers `account/rateLimits/read`; it does the
 ///   authenticated request itself. See `CodexUsage`.
 @MainActor
@@ -44,6 +25,13 @@ final class UsageService: ObservableObject {
 
   private var users = 0
   private var claudeWatcher: DispatchSourceFileSystemObject?
+  private var claudeTimer: Timer?
+  private var claudeQuerying = false
+  private var claudeUnsupported = false
+  private var lastClaudeQuery = Date.distantPast
+  /// The last account-wide readings, without what this Mac's own files added.
+  private var liveClaude: UsageSnapshot?
+  private var liveCodex: UsageSnapshot?
   private var minuteTimer: Timer?
   private var codexTimer: Timer?
   private var codexQuerying = false
@@ -66,6 +54,8 @@ final class UsageService: ObservableObject {
     guard users == 0 else { return }
     claudeWatcher?.cancel()
     claudeWatcher = nil
+    claudeTimer?.invalidate()
+    claudeTimer = nil
     codexTimer?.invalidate()
     codexTimer = nil
     minuteTimer?.invalidate()
@@ -85,7 +75,15 @@ final class UsageService: ObservableObject {
   // MARK: Claude
 
   private func startClaude() {
+    if Date().timeIntervalSince(lastClaudeQuery) >= 60 { queryClaude() }
     reloadClaude()
+    let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.claudeTick() }
+    }
+    t.tolerance = 5
+    RunLoop.main.add(t, forMode: .common)
+    claudeTimer = t
+
     let dir = ClaudeStatusLine.storeURL.deletingLastPathComponent()
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     // The file is replaced atomically, so watch the folder rather than the file itself.
@@ -100,9 +98,45 @@ final class UsageService: ObservableObject {
     claudeWatcher = source
   }
 
+  /// Every 5 minutes, or sooner once a window has reset and its new value is unknown.
+  private func claudeTick() {
+    var expired = false
+    if case let .ready(snapshot) = claude { expired = snapshot.hasExpiredWindow(at: Date()) }
+    if Date().timeIntervalSince(lastClaudeQuery) >= (expired ? 120 : 300) { queryClaude() }
+  }
+
+  private func queryClaude() {
+    guard !claudeQuerying, !claudeUnsupported else { return }
+    claudeQuerying = true
+    lastClaudeQuery = Date()
+    Task.detached(priority: .utility) {
+      let result = ClaudeUsage.fetch()
+      await MainActor.run {
+        self.claudeQuerying = false
+        switch result {
+        case let .success(snapshot):
+          if self.liveClaude == nil { Log.info(.usage, "reading Claude limits through claude /usage") }
+          self.liveClaude = snapshot
+        case .failure(.unsupported):
+          self.claudeUnsupported = true
+          Log.info(.usage, "claude /usage isn't supported by this CLI; using the status line only")
+        case .failure(.failed): Log.info(.usage, "claude /usage couldn't be read")
+        case .failure(.notFound): break
+        }
+        self.reloadClaude()
+      }
+    }
+  }
+
   func reloadClaude() {
-    if let snapshot = ClaudeStatusLine.readStore() {
+    let stored = ClaudeStatusLine.readStore()
+    if let snapshot = liveClaude.map({ live in stored.map { live.merging(local: $0) } ?? live }) ?? stored {
+      now = Date()
       claude = .ready(snapshot)
+    } else if claudeQuerying {
+      claude = .waiting
+    } else if ClaudeUsage.findBinary() != nil, !claudeUnsupported {
+      claude = .unavailable(tr("Claude 사용량을 읽지 못했어요", "Couldn't read Claude usage"))
     } else if ClaudeStatusLine.isConnected {
       claude = .unavailable(tr("Claude Code를 한 번 사용하면 표시돼요", "Shows after your next Claude Code reply"))
     } else {
@@ -143,7 +177,11 @@ final class UsageService: ObservableObject {
       await MainActor.run {
         self.codexQuerying = false
         switch result {
-        case let .success(snapshot): self.codex = .ready(snapshot)
+        case let .success(snapshot):
+          if !snapshot.fromLog { self.liveCodex = snapshot }
+          // A log only knows this Mac, so it never replaces a newer live reading.
+          self.now = Date()
+          self.codex = .ready(snapshot.fromLog ? self.liveCodex?.merging(local: snapshot) ?? snapshot : snapshot)
         case let .failure(error):
           if case .ready = self.codex { return } // keep the last good value through a hiccup
           self.codex = .unavailable(error.message)

@@ -139,15 +139,20 @@ macOS는 개인정보 권한을 코드 서명에 연결합니다. 로컬 인증�
 
 사용량 위젯은 두 도구의 5시간 한도와 주간 한도를 표시합니다. 로그인 토큰은 읽지 않습니다.
 
-- Claude Code 2.1.80 이상은 설정된 상태줄(status line) 명령에 사용 한도 정보를 전달합니다. 설정 →
+- Claude Code는 위젯이 보이는 동안 5분마다 `claude -p "/usage"`로 조회합니다. 인증 요청은 CLI가 직접
+  보내고 모델은 호출하지 않으며, 다른 컴퓨터에서 쓴 양도 포함됩니다. 문서화된 방식이 아니어서 이후
+  버전에서 동작하지 않을 수 있고, 그때는 상태줄 값을 사용합니다.
+- Claude Code 2.1.80 이상은 설정된 상태줄(status line) 명령에도 사용 한도 정보를 전달합니다. 설정 →
   AI 사용량 → 연결을 누르면 EdgeCompanion이 그 명령으로 등록됩니다. 등록 전에
   `~/.claude/settings.json`을 백업하며, 이미 다른 상태줄이 있으면 바꾸지 않습니다. 저장하는 값은
   사용률과 초기화 시각뿐이고, Claude Code 상태줄에는 `5h 12% · 7d 30%`가 표시됩니다.
 - Codex는 Codex CLI의 `app-server`에 `account/rateLimits/read`를 요청합니다. 인증 요청은 CLI가 직접
   보냅니다. CLI가 없으면 마지막 세션 기록을 사용합니다.
+- 서비스마다 마지막 업데이트 시각을 표시하고, 15분이 지나면 주황색으로 바뀝니다. 초기화된 한도는 다음
+  조회 전까지 "—"로 표시합니다.
 
-Anthropic 약관은 Claude 구독의 OAuth 토큰을 다른 앱에서 쓰는 것을 허용하지 않으므로, 상태줄 방식을
-사용합니다.
+Anthropic 약관은 Claude 구독의 OAuth 토큰을 다른 앱에서 쓰는 것을 허용하지 않으므로, Claude Code에
+직접 조회를 맡깁니다.
 
 ### 색 설정
 
@@ -159,7 +164,7 @@ Anthropic 약관은 Claude 구독의 OAuth 토큰을 다른 앱에서 쓰는 것
 
 - 네트워크 요청은 켜 둔 기능에서만 보냅니다. 웹페이지 위젯은 설정한 페이지를 불러오고, 앨범 아트가
   없는 Apple Music 곡은 커버를 찾기 위해 곡명과 아티스트를 Apple의 iTunes Search API로 보냅니다.
-  사용량 위젯이 표시될 때 Codex CLI가 자체 요청을 보냅니다. Discord를 연결하면 discord.com에서
+  사용량 위젯이 표시될 때 Claude Code와 Codex CLI가 자체 요청을 보냅니다. Discord를 연결하면 discord.com에서
   토큰을 받고, 프로필 사진을 Discord CDN에서 불러옵니다.
 - Discord 정보는 데스크톱 앱의 로컬 RPC 소켓으로 읽고, Client Secret과 토큰은 로그인 키체인에
   저장합니다. 연결하지 않으면 Core Audio에서 어떤 앱이 마이크를 쓰는지만 확인합니다.

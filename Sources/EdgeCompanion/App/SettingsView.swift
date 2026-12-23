@@ -736,7 +736,13 @@ struct UsageSection: View {
   var body: some View {
     Section(tr("사용량", "Usage limits")) {
       HStack {
-        SettingLabel("Claude Code", claudeConnected
+        SettingLabel("Claude Code", ClaudeUsage.findBinary().map { tr("Claude Code CLI로 5분마다 조회해요. 다른 컴퓨터에서 쓴 양도 포함돼요.", "Read through the Claude Code CLI every 5 minutes, including use on other machines.") + " \($0)" }
+          ?? tr("Claude Code CLI를 찾지 못했어요. 상태줄이 전해 준 값만 보여 줘요.", "Claude Code CLI not found; showing only what the status line reports."))
+        Spacer()
+        StatusLabel(ClaudeUsage.findBinary() != nil ? tr("연결됨", "Connected") : tr("상태줄만", "Status line only"), ClaudeUsage.findBinary() != nil ? .good : .idle)
+      }
+      HStack {
+        SettingLabel(tr("Claude Code 상태줄", "Claude Code status line"), claudeConnected
           ? tr("응답할 때마다 상태줄이 사용량을 전해 줘요.", "The status line reports usage after each reply.")
           : tr("Claude Code 상태줄에 이 앱을 연결해요. ~/.claude/settings.json을 백업한 뒤 다시 저장해요.", "Adds this app as Claude Code's status line. ~/.claude/settings.json is backed up, then rewritten."))
         Spacer()

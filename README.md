@@ -156,15 +156,22 @@ display mode, applies color presets and opens Settings.
 The usage widget shows the 5-hour and weekly limits of both tools. It does not read any login
 tokens.
 
-- Claude Code 2.1.80 and later pass rate-limit data to the configured status line command.
+- For Claude Code, the app runs `claude -p "/usage"` every five minutes while the widget is shown.
+  The CLI makes the authenticated request itself, no model is called, and the numbers cover the
+  whole account, including use on other machines. Running `/usage` this way isn't documented, so a
+  future version may break it; the widget then falls back to the status line.
+- Claude Code 2.1.80 and later also pass rate-limit data to the configured status line command,
+  which updates the widget after each reply on this Mac.
   Settings → AI usage → Connect registers EdgeCompanion as that command. It backs
   up `~/.claude/settings.json` first and won't replace an existing status line. Only the
   percentages and reset times are stored. Claude Code's status line then shows `5h 12% · 7d 30%`.
 - For Codex, the app asks the Codex CLI's `app-server` (`account/rateLimits/read`); the CLI makes
   the authenticated request itself. Without the CLI, the last session log is used.
+- Each service shows when it was last updated, in amber after 15 minutes. A window that has reset
+  shows "—" until the next reading.
 
 Anthropic's terms don't allow using a Claude subscription's OAuth token in other apps, which is
-why the status line is used instead.
+why Claude Code itself is asked instead.
 
 ### Color
 
@@ -177,8 +184,8 @@ MonitorControl.
 
 - Network requests are made only by features you turn on: the web page widget loads its page,
   and for Apple Music tracks without artwork the track's title and artist are sent to Apple's
-  iTunes Search API to find the cover. The Codex CLI makes its own request when the usage widget
-  is shown. A linked Discord widget exchanges its token with discord.com and loads avatars from
+  iTunes Search API to find the cover. The Claude Code and Codex CLIs make their own requests
+  while the usage widget is shown. A linked Discord widget exchanges its token with discord.com and loads avatars from
   Discord's CDN.
 - Discord is read over the desktop client's local RPC socket; the Client Secret and tokens are
   kept in the login keychain. Without a link, only Core Audio's list of which apps use the
